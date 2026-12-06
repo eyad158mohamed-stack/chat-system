@@ -1,0 +1,6 @@
+HOST = "0.0.0.0"
+PORT = 8000
+PING_INTERVAL = 4      
+DEAD_AFTER = 9       
+SEND_QUEUE_MAX = 1000    
+PROTOCOLS_ENABLED = ["ws", "sse"]
