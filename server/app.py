@@ -5,7 +5,8 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
-from server.core import heartbeat
+from server.core import connection_manager, heartbeat
+from server.features import auth, groups
 from server.storage import db
 
 
@@ -25,6 +26,9 @@ async def lifespan(app):
 
 
 app = FastAPI(lifespan=lifespan)
+auth.set_online_users_provider(connection_manager.online_users)
+app.include_router(auth.router)
+app.include_router(groups.router)
 
 CLIENT_DIR = Path(__file__).resolve().parent.parent / "client"
 app.mount("/", StaticFiles(directory=CLIENT_DIR, html=True), name="client")
