@@ -33,10 +33,12 @@ TAG = "bench:"                         # every benchmark body starts with bench:
 # ---- Accounts (Student 3: /api/register, /api/login, /api/groups) --------
 def get_token(base_url, username):
     """Register the test user, or log in if it already exists. Returns the token."""
-    with httpx.Client(base_url=base_url, timeout=10) as http:
-        r = http.post("/api/register", json={"username": username, "password": PASSWORD})
-        if r.status_code == 409:       # name taken: it was created in an earlier run
-            r = http.post("/api/login", json={"username": username, "password": PASSWORD})
+    creds = {"user": username, "pass": PASSWORD}          # Student 3's field names
+    with httpx.Client(base_url=base_url, timeout=30) as http:
+        r = http.post("/api/register", json=creds)
+        if r.status_code not in (201, 409):     # 409 = created in an earlier run: fine
+            r.raise_for_status()
+        r = http.post("/api/login", json=creds)
         r.raise_for_status()
         return r.json()["token"]
 

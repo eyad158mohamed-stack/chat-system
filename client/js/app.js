@@ -2,8 +2,9 @@
   client/js/app.js
   Owner: Student 4 (UI, Monitoring & Evaluation)
 
-  Everything the user sees on the phone. Uses only the agreed functions:
-    S3 account.js     register, login, logout, listUsers, listGroups, createGroup
+  Everything the user sees on the phone. Uses only the teammates' public functions:
+    S3 account.js     window.ChatAccount: register, login, logout, getToken,
+                      listUsers, listGroups, createGroup
     S1 reliability.js Reliability.init, Reliability.sendText, Reliability.lastSeq
     S2 transport      createTransport("ws" | "sse")
 
@@ -26,6 +27,17 @@ let refreshTimer = null;
 
 // ===== 2. Helpers =========================================================
 const $ = (id) => document.getElementById(id);
+const Account = window.ChatAccount;            // Student 3's account.js
+
+// reliability.js (S1) reads the user and token from these two keys
+function saveSession(username, token) {
+  localStorage.setItem("username", username);
+  localStorage.setItem("token", token);
+}
+function clearSession() {
+  localStorage.removeItem("username");
+  localStorage.removeItem("token");
+}
 
 // Show one screen, hide all the others
 function showScreen(name) {
@@ -85,6 +97,7 @@ function loadLogs() {
 
 // Called by S1's Reliability for every NEW message (already de-duplicated)
 function onIncoming(msg) {
+  if (!msg || msg.type !== "msg") return;         // e.g. {"type":"error"}: not a chat message
   const key = addToLog(msg);
   saveLogs();
   if (key === currentChat && !$("screen-chat").hidden) {
@@ -105,9 +118,10 @@ async function submitLogin(isRegister) {
     return;
   }
   try {
-    if (isRegister) await register(user, pass);   // S3 saves the token
-    else await login(user, pass);
-    startApp(localStorage.getItem("username") || user.toLowerCase());
+    if (isRegister) await Account.register(user, pass);   // S3: creates the account
+    const result = await Account.login(user, pass);       // S3: returns {token}
+    saveSession(user, result.token);
+    startApp(user);
   } catch (err) {
     $("login-error").textContent = err.message;    // S3's error text
   }
@@ -122,8 +136,8 @@ $("login-pass").addEventListener("keydown", (e) => {
 // ===== 5. Chat list =======================================================
 async function refreshLists() {
   try {
-    users = await listUsers();
-    groups = await listGroups();
+    users = await Account.listUsers();
+    groups = await Account.listGroups();
   } catch (err) {
     return;                                       // offline: keep the old lists
   }
@@ -217,7 +231,7 @@ $("btn-create-group").onclick = async () => {
     return;
   }
   try {
-    await createGroup(name, members);             // S3 adds me automatically
+    await Account.createGroup(name, members);     // S3 adds me automatically
     await refreshLists();
     showScreen("list");
   } catch (err) {
@@ -285,12 +299,32 @@ $("btn-chat-back").onclick = () => {
 };
 
 // ===== 8. Connection status ===============================================
-// Called by the transport (through Reliability): "online" | "connecting" | "offline"
+// Called by the transport: "online" | "connecting" | "offline"
 function onStatus(status) {
   for (const id of ["list-status", "chat-status"]) {
     $(id).className = "status-dot " + status;
   }
   if (status === "online") refreshLists();        // after a reconnect: fresh lists
+}
+
+// Reliability (S1) keeps the transport's onStatus for itself, so we wrap the
+// transport: every status goes to Reliability AND to the status dots above.
+function withStatusDots(transport) {
+  return {
+    user: me,                                     // Reliability reads these two
+    token: localStorage.getItem("token"),
+    connect(handlers) {
+      transport.connect({
+        ...handlers,
+        onStatus(status) {
+          onStatus(typeof status === "string" ? status : status && status.status);
+          handlers.onStatus(status);
+        },
+      });
+    },
+    send: (envelope) => transport.send(envelope),
+    close: () => transport.close(),
+  };
 }
 
 // ===== 9. Settings + logout ===============================================
@@ -304,8 +338,9 @@ for (const radio of document.querySelectorAll('input[name="proto"]')) {
 $("btn-settings-back").onclick = () => showScreen("list");
 
 $("btn-logout").onclick = async () => {
-  try { await logout(); } catch (err) { /* logged out locally anyway */ }
+  try { await Account.logout(); } catch (err) { /* logged out locally anyway */ }
   localStorage.removeItem(storageKey());          // next user starts clean
+  clearSession();
   location.reload();
 };
 
@@ -315,7 +350,7 @@ function startApp(username) {
   loadLogs();
   $("settings-user").textContent = me;
   const proto = localStorage.getItem("proto") || "ws";
-  Reliability.init(createTransport(proto), onIncoming, onStatus);
+  Reliability.init(withStatusDots(createTransport(proto)), onIncoming);
   refreshLists();
   clearInterval(refreshTimer);
   refreshTimer = setInterval(refreshLists, 5000); // online dots + new groups update live
@@ -324,5 +359,5 @@ function startApp(username) {
 }
 
 const savedUser = localStorage.getItem("username");
-if (localStorage.getItem("token") && savedUser) startApp(savedUser);
+if (localStorage.getItem("token") && savedUser && Account.getToken()) startApp(savedUser);
 else showScreen("login");
