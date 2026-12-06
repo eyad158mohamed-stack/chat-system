@@ -1,2 +1,115 @@
-# csen503-realtime-messaging
-CSEN 503 real-time messaging project
+# Real-Time Client-Server Messaging System
+
+CSEN 503 (Winter 2026), GUC. A chat app that runs on a laptop server and is used from phones on the same Wi-Fi.
+
+- **Two protocols**, switchable in the app:
+  - **Protocol A:** WebSocket + JSON (`/ws`)
+  - **Protocol B:** HTTP POST (`/api/messages`) + Server-Sent Events (`/api/stream`)
+- **Reliable delivery:** every message gets an ack; unacked messages are resent after reconnecting; no duplicates.
+- **Additional features:** user registration with stored history (SQLite) and group chat.
+- **Monitoring:** a live server dashboard at `/dashboard` (connections, message rates, processing time).
+
+> Status: draft. Sections marked *(coming)* are filled in as each part is merged.
+
+---
+
+## 1. Requirements
+
+- **Python 3.11 or newer** (tested with 3.12). Check with `python --version`.
+- A laptop and phones on the **same Wi-Fi network** (a phone hotspot works too).
+- No Node.js or build step: the client is plain HTML/CSS/JavaScript.
+
+## 2. Install (one time)
+
+```bash
+git clone https://github.com/eyad158mohamed-stack/chat-system.git
+cd chat-system
+python -m pip install -r requirements.txt
+```
+
+## 3. Run the server
+
+```bash
+python run.py
+```
+
+- The terminal prints the address for the phones (for example `http://192.168.1.20:8000`) and a **QR code**.
+- The server listens on **port 8000** on all network interfaces (`0.0.0.0`).
+- Stop it with **Ctrl+C** (press twice if a browser tab is still connected).
+
+### Windows firewall (first run only)
+
+- Windows asks whether Python may use the network: tick **Private networks** and click **Allow**.
+- If the phones still cannot connect: Windows Security → Firewall & network protection → Allow an app through firewall → make sure **Python** is ticked for **Private**.
+- The Wi-Fi network on the laptop must be set to **Private**, not Public.
+
+## 4. Use it on the phones
+
+1. Scan the QR code (or type the address) on each phone.
+2. **Register** a username and password, then log in.
+3. Tap a person to chat one-to-one, or **+ New group** to create a group (3 people or more).
+4. **Switch protocol:** tap ⚙ (Settings) → choose **WebSocket** or **HTTP + SSE**. The page reconnects; you stay logged in and keep your history.
+
+## 5. Live dashboard (monitoring)
+
+Open on the laptop: **http://localhost:8000/dashboard**
+
+| Shows | Meaning |
+|---|---|
+| Active connections | phones connected now, split by WebSocket / SSE |
+| Messages in/s, out/s | message rate over the last 5 seconds (and bytes/s) |
+| Processing time | average and p95 time the server needs per message (ms) |
+| Totals, uptime | messages handled, connections opened/closed |
+| Online users | who is connected now |
+
+- Updates every second by itself. The raw numbers are at `/metrics` (JSON).
+
+## 6. Run the tests
+
+```bash
+python -m pytest -q
+```
+
+- All tests must pass before merging into `main`.
+
+## 7. Performance evaluation *(coming)*
+
+Scripts in `benchmarks/` produce a CSV table and a PNG chart in `benchmarks/results/`:
+
+- Protocol comparison (WebSocket vs HTTP+SSE): latency and bytes per message
+- Scalability: 2 to 50 simulated clients, latency, throughput and CPU
+- Group vs one-to-one: latency as the group gets bigger
+
+The commands to run them are added here when the scripts are merged.
+
+## 8. Project layout
+
+```
+chat-system/
+├── run.py                  start the server (prints address + QR code)
+├── requirements.txt        Python packages
+├── server/
+│   ├── app.py              FastAPI app: routes + serves the client files
+│   ├── storage/            SQLite database layer (schema.sql, db.py)
+│   └── metrics/            live metrics (collector.py) + /metrics, /dashboard (routes.py)
+├── client/
+│   ├── index.html          the phone app
+│   ├── css/style.css
+│   ├── js/app.js           screens, chat logs, groups, settings
+│   └── dashboard.html      the live dashboard
+├── tests/                  pytest tests
+└── data/                   chat.db is created here when the server runs (not in Git)
+```
+
+## 9. Documents
+
+- Design document: `docs/design.pdf` *(coming)*
+
+## 10. Team
+
+| Student | Name | Part |
+|---|---|---|
+| 1 | Mahmoud Nasralla | Server core, routing and reliability |
+| 2 | *(name)* | Protocol A (WebSocket) and Protocol B (HTTP + SSE) |
+| 3 | Eyad Mohamed | Accounts, storage (SQLite) and groups |
+| 4 | Aly Waleed Mohamed Mostafa | UI, monitoring and performance evaluation |
