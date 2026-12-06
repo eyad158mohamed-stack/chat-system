@@ -110,6 +110,6 @@ chat-system/
 | Student | Name | Part |
 |---|---|---|
 | 1 | Mahmoud Nasralla | Server core, routing and reliability |
-| 2 | *(name)* | Protocol A (WebSocket) and Protocol B (HTTP + SSE) |
+| 2 | Omar Sherif | Protocol A (WebSocket) and Protocol B (HTTP + SSE) |
 | 3 | Eyad Mohamed | Accounts, storage (SQLite) and groups |
 | 4 | Aly Waleed Mohamed Mostafa | UI, monitoring and performance evaluation |
