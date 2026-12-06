@@ -31,7 +31,7 @@ async def handle_message(user, env):
             return {
                 "type": "error",
                 "code": "forbidden",
-                "detail": str(error),
+                "detail": str(getattr(error, "detail", error)),
             }
 
     seq, is_new = await db.save_message(env["id"], user, env["to"], env["body"])

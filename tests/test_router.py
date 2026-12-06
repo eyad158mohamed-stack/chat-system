@@ -1,8 +1,8 @@
 import asyncio
-from types import SimpleNamespace
 
 from server.core import connection_manager, router
 from server.core.session import Session
+from server.features import groups
 from server.storage import db
 
 
@@ -119,19 +119,12 @@ def test_backlog_returns_only_messages_after_sequence_in_order(tmp_path):
 
 
 def test_forbidden_group_send_returns_error_without_saving(tmp_path, monkeypatch):
-    class Forbidden(Exception):
-        pass
-
     async def recipients(sender, recipient):
-        raise Forbidden("not a group member")
+        raise groups.Forbidden("not a group member")
 
     async def run():
         await db.init_db(tmp_path / "forbidden.db")
-        monkeypatch.setattr(
-            router,
-            "groups",
-            SimpleNamespace(Forbidden=Forbidden, recipients=recipients),
-        )
+        monkeypatch.setattr(groups, "recipients", recipients)
         env = {"type": "msg", "id": "forbidden-1", "to": "group:7", "body": "hello"}
 
         try:
@@ -143,7 +136,6 @@ def test_forbidden_group_send_returns_error_without_saving(tmp_path, monkeypatch
             }
             assert await db.messages_for_user("alice", 0) == []
         finally:
-            monkeypatch.setattr(router, "groups", None)
             await db.close_db()
 
     asyncio.run(run())
