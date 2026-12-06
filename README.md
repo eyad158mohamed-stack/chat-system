@@ -78,15 +78,20 @@ python -m pytest -q
 
 - All tests must pass before merging into `main`.
 
-## 7. Performance evaluation *(coming)*
+## 7. Performance evaluation
 
-Scripts in `benchmarks/` produce a CSV table and a PNG chart in `benchmarks/results/`:
+Start the server first (`python run.py`), then in a **second terminal** (with `.venv` activated):
 
-- Protocol comparison (WebSocket vs HTTP+SSE): latency and bytes per message
-- Scalability: 2 to 50 simulated clients, latency, throughput and CPU
-- Group vs one-to-one: latency as the group gets bigger
+```bash
+python benchmarks/bench_protocols.py     # 1. WebSocket vs HTTP+SSE: latency + bytes per message
+python benchmarks/bench_scalability.py   # 2. 2-50 bot clients: latency, throughput, server CPU %
+python benchmarks/bench_groups.py        # 3. group (3-25 members) vs one-to-one: latency + server time
+```
 
-The commands to run them are added here when the scripts are merged.
+- Each script writes a CSV table and a PNG chart to `benchmarks/results/`.
+- The bots (`benchmarks/bots.py`) run on the laptop, so they share the server's clock and one-way latency is exact.
+- Add `--distance "phone 1 m from hotspot"` (or similar) to record the setup; `--help` lists all options.
+- Close other heavy programs while measuring.
 
 ## 8. Project layout
 
@@ -103,6 +108,7 @@ chat-system/
 │   ├── css/style.css
 │   ├── js/app.js           screens, chat logs, groups, settings
 │   └── dashboard.html      the live dashboard
+├── benchmarks/             3 performance experiments + bots.py; results/ = CSV + PNG
 ├── docs/                   design.pdf (report), design.md (its source), architecture.svg
 ├── tests/                  pytest tests
 └── data/                   chat.db is created here when the server runs (not in Git)

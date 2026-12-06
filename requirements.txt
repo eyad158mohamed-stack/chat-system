@@ -6,3 +6,4 @@ pytest
 httpx
 websockets
 matplotlib
+psutil

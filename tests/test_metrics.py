@@ -117,3 +117,17 @@ def test_metrics_route_returns_json():
     assert response.status_code == 200
     assert "active_connections" in response.json()
     assert "online_users" in response.json()
+
+def test_processing_total_gives_exact_average_between_two_snapshots():
+    # The benchmarks subtract two snapshots to get the average of one run only
+    m, clock = make()
+    for ms in (10, 10):
+        m.processing_time(ms)
+    before = m.snapshot()
+    for ms in (1, 2, 3):
+        m.processing_time(ms)
+    after = m.snapshot()
+    count = after["messages_total"] - before["messages_total"]
+    total = after["processing_ms_total"] - before["processing_ms_total"]
+    assert count == 3
+    assert total / count == 2.0

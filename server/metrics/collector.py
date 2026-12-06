@@ -27,6 +27,7 @@ class MetricsCollector:
         self.opened_total = 0               # connections ever opened
         self.closed_total = 0               # connections ever closed
         self.messages_total = 0             # messages handled by the router
+        self.processing_ms_total = 0.0      # sum of all processing times (never drops)
         self.in_events = deque()            # (timestamp, nbytes) received
         self.out_events = deque()           # (timestamp, nbytes) sent
         self.proc_ms = deque(maxlen=LATENCY_SAMPLES)  # old samples drop off
@@ -50,6 +51,7 @@ class MetricsCollector:
     def processing_time(self, ms):
         self.proc_ms.append(ms)
         self.messages_total += 1
+        self.processing_ms_total += ms
 
     # ---- helpers ------------------------------------------------------
     def _drop_old(self, events):
@@ -87,6 +89,7 @@ class MetricsCollector:
             "avg_processing_ms": round(avg, 2),
             "p95_processing_ms": round(self._p95(), 2),
             "messages_total": self.messages_total,
+            "processing_ms_total": round(self.processing_ms_total, 3),
             "connections_opened": self.opened_total,
             "connections_closed": self.closed_total,
             "uptime_s": int(self.clock() - self.started_at),
