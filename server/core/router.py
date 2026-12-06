@@ -22,7 +22,18 @@ async def get_recipients(sender, to):
 
 
 async def handle_message(user, env):
-    recipients = await get_recipients(user, env["to"])
+    if groups is None:
+        recipients = await get_recipients(user, env["to"])
+    else:
+        try:
+            recipients = await groups.recipients(user, env["to"])
+        except groups.Forbidden as error:
+            return {
+                "type": "error",
+                "code": "forbidden",
+                "detail": str(error),
+            }
+
     seq, is_new = await db.save_message(env["id"], user, env["to"], env["body"])
     if is_new:
         out = {
