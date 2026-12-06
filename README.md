@@ -9,6 +9,8 @@ CSEN 503 (Winter 2026), GUC. A chat app that runs on a laptop server and is used
 - **Additional features:** user registration with stored history (SQLite) and group chat.
 - **Monitoring:** a live server dashboard at `/dashboard` (connections, message rates, processing time).
 
+![Architecture](docs/architecture.svg)
+
 > Status: draft. Sections marked *(coming)* are filled in as each part is merged.
 
 ---
@@ -24,8 +26,12 @@ CSEN 503 (Winter 2026), GUC. A chat app that runs on a laptop server and is used
 ```bash
 git clone https://github.com/eyad158mohamed-stack/chat-system.git
 cd chat-system
+python -m venv .venv
+.venv\Scripts\activate          # Windows  (macOS/Linux: source .venv/bin/activate)
 python -m pip install -r requirements.txt
 ```
+
+- Activate the virtual environment (`.venv`) again in every new terminal before running the server.
 
 ## 3. Run the server
 
@@ -97,13 +103,15 @@ chat-system/
 │   ├── css/style.css
 │   ├── js/app.js           screens, chat logs, groups, settings
 │   └── dashboard.html      the live dashboard
+├── docs/                   design.pdf (report), design.md (its source), architecture.svg
 ├── tests/                  pytest tests
 └── data/                   chat.db is created here when the server runs (not in Git)
 ```
 
 ## 9. Documents
 
-- Design document: `docs/design.pdf` *(coming)*
+- Design report: [docs/design.pdf](docs/design.pdf) (source: `docs/design.md`; rebuild with `python docs/build_pdf.py`)
+- Protocol specification: [server/protocols/PROTOCOLS.md](server/protocols/PROTOCOLS.md) *(coming, Student 2)*
 
 ## 10. Team
 
