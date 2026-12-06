@@ -59,6 +59,138 @@ async def close_db() -> None:
             _database_path = None
 
 
+async def create_user(username: str, pw_hash: bytes, salt: bytes) -> bool:
+    """Insert a user; return False when the username is already registered."""
+    async with _lock:
+        connection = _require_connection()
+        cursor = connection.execute(
+            "INSERT OR IGNORE INTO users (username, pw_hash, salt, created_at) "
+            "VALUES (?, ?, ?, ?)",
+            (username, pw_hash, salt, int(time.time())),
+        )
+        connection.commit()
+        return cursor.rowcount == 1
+
+
+async def password_record(username: str) -> tuple[bytes, bytes] | None:
+    """Return ``(password_hash, salt)`` for a user, or None if absent."""
+    async with _lock:
+        row = _require_connection().execute(
+            "SELECT pw_hash, salt FROM users WHERE username = ?", (username,)
+        ).fetchone()
+    if row is None:
+        return None
+    return bytes(row["pw_hash"]), bytes(row["salt"])
+
+
+async def create_token(token: str, username: str) -> None:
+    """Persist a login token for a registered user."""
+    async with _lock:
+        connection = _require_connection()
+        connection.execute(
+            "INSERT INTO tokens (token, username, created_at) VALUES (?, ?, ?)",
+            (token, username, int(time.time())),
+        )
+        connection.commit()
+
+
+async def user_for_token(token: str) -> str | None:
+    """Look up the username associated with a bearer token."""
+    async with _lock:
+        row = _require_connection().execute(
+            "SELECT username FROM tokens WHERE token = ?", (token,)
+        ).fetchone()
+    return str(row["username"]) if row is not None else None
+
+
+async def users() -> list[str]:
+    """Return registered usernames in stable alphabetical order."""
+    async with _lock:
+        rows = _require_connection().execute(
+            "SELECT username FROM users ORDER BY username COLLATE NOCASE"
+        ).fetchall()
+    return [str(row["username"]) for row in rows]
+
+
+async def create_group(name: str, created_by: str, members: list[str]) -> int:
+    """Create a group and add its creator and requested users as members.
+
+    Raises ValueError if any requested member does not exist. The database
+    transaction prevents a partially created group if validation fails.
+    """
+    usernames = list(dict.fromkeys([created_by, *members]))
+    async with _lock:
+        connection = _require_connection()
+        try:
+            connection.execute("BEGIN")
+            existing = {
+                str(row["username"])
+                for row in connection.execute(
+                    f"SELECT username FROM users WHERE username IN ({','.join('?' for _ in usernames)})",
+                    usernames,
+                ).fetchall()
+            }
+            missing = sorted(set(usernames) - existing)
+            if missing:
+                raise ValueError(f"Unknown group member(s): {', '.join(missing)}")
+            cursor = connection.execute(
+                "INSERT INTO groups_ (name, created_by, created_at) VALUES (?, ?, ?)",
+                (name, created_by, int(time.time())),
+            )
+            group_id = int(cursor.lastrowid)
+            connection.executemany(
+                "INSERT INTO group_members (group_id, username) VALUES (?, ?)",
+                [(group_id, username) for username in usernames],
+            )
+            connection.commit()
+            return group_id
+        except Exception:
+            connection.rollback()
+            raise
+
+
+async def groups_for_user(username: str) -> list[dict[str, object]]:
+    """Return groups the user belongs to, including each group's members."""
+    async with _lock:
+        connection = _require_connection()
+        group_rows = connection.execute(
+            """SELECT g.id, g.name FROM groups_ AS g
+               JOIN group_members AS mine ON mine.group_id = g.id
+               WHERE mine.username = ? ORDER BY g.id""",
+            (username,),
+        ).fetchall()
+        result: list[dict[str, object]] = []
+        for group in group_rows:
+            member_rows = connection.execute(
+                "SELECT username FROM group_members WHERE group_id = ? ORDER BY username COLLATE NOCASE",
+                (int(group["id"]),),
+            ).fetchall()
+            result.append(
+                {
+                    "id": int(group["id"]),
+                    "name": str(group["name"]),
+                    "members": [str(row["username"]) for row in member_rows],
+                }
+            )
+    return result
+
+
+async def group_members(group_id: int) -> list[str] | None:
+    """Return a group's member names, or None when the group is absent."""
+    async with _lock:
+        connection = _require_connection()
+        exists = connection.execute(
+            "SELECT 1 FROM groups_ WHERE id = ?", (group_id,)
+        ).fetchone()
+        if exists is None:
+            return None
+        rows = connection.execute(
+            "SELECT username FROM group_members WHERE group_id = ? ORDER BY username COLLATE NOCASE",
+            (group_id,),
+        ).fetchall()
+    return [str(row["username"]) for row in rows]
+
+
 async def save_message(
     msg_id: str,
     sender: str,

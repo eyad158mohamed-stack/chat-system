@@ -31,6 +31,28 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual((retry_seq, retry_is_new), (first_seq, False))
         self.assertEqual(len(asyncio.run(db.messages_for_user("bob", 0))), 1)
 
+    def test_users_tokens_and_group_membership(self):
+        self.assertTrue(asyncio.run(db.create_user("alice", b"hash-a", b"salt-a")))
+        self.assertTrue(asyncio.run(db.create_user("bob", b"hash-b", b"salt-b")))
+        self.assertFalse(asyncio.run(db.create_user("alice", b"other", b"salt")))
+        self.assertEqual(
+            asyncio.run(db.password_record("alice")), (b"hash-a", b"salt-a")
+        )
+
+        asyncio.run(db.create_token("token-a", "alice"))
+        self.assertEqual(asyncio.run(db.user_for_token("token-a")), "alice")
+        self.assertIsNone(asyncio.run(db.user_for_token("missing")))
+        self.assertEqual(asyncio.run(db.users()), ["alice", "bob"])
+
+        group_id = asyncio.run(db.create_group("Study group", "alice", ["bob"]))
+        self.assertEqual(asyncio.run(db.group_members(group_id)), ["alice", "bob"])
+        self.assertEqual(
+            asyncio.run(db.groups_for_user("bob")),
+            [{"id": group_id, "name": "Study group", "members": ["alice", "bob"]}],
+        )
+        with self.assertRaisesRegex(ValueError, "Unknown group member"):
+            asyncio.run(db.create_group("Invalid group", "alice", ["nobody"]))
+
     def test_history_is_ordered_filtered_and_resumes_after_sequence(self):
         incoming_seq, _ = asyncio.run(
             db.save_message("incoming-01", "alice", "bob", "for bob")
