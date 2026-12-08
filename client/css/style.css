@@ -174,6 +174,8 @@ input, textarea {
   overflow-wrap: anywhere;    /* long words or links wrap instead of overflowing */
 }
 .bubble .meta { font-size: 12px; color: #6b7280; text-align: right; margin-top: 2px; }
+.bubble.failed { border: 1px solid #dc2626; }
+.bubble.failed .meta { color: #dc2626; }
 
 /* Composer stays at the bottom because .messages above it takes the free space */
 .composer {

@@ -74,19 +74,20 @@ function addToLog(msg) {
   const index = log.findIndex((m) => m.id === msg.id);
   if (index >= 0) log[index] = msg;   // server copy replaces my "sending..." copy
   else log.push(msg);
-  const rank = (m) => (m.pending ? Number.MAX_SAFE_INTEGER : m.seq);
+  const rank = (m) => (typeof m.seq === "number" ? m.seq : Number.MAX_SAFE_INTEGER);
   log.sort((a, b) => rank(a) - rank(b));
   chats.set(key, log);
   return key;
 }
 
 // Keep the logs on this phone so they survive a page reload.
-// Pending messages are not saved: S1's outbox keeps and resends them.
+// Only messages with a seq are saved: S1's outbox keeps and resends pending
+// ones, and failed ones were never stored by the server.
 function storageKey() {
   return "chatlogs:" + me;
 }
 function saveLogs() {
-  const confirmed = [...chats].map(([key, log]) => [key, log.filter((m) => !m.pending)]);
+  const confirmed = [...chats].map(([key, log]) => [key, log.filter((m) => typeof m.seq === "number")]);
   localStorage.setItem(storageKey(), JSON.stringify(confirmed));
 }
 function loadLogs() {
@@ -95,9 +96,26 @@ function loadLogs() {
   if (saved) for (const [key, log] of JSON.parse(saved)) chats.set(key, log);
 }
 
+// The server refused one of my messages for good (bad_request, forbidden).
+// S1's Reliability has already removed it from the outbox, so it will never
+// be acked: show it as failed instead of "sending..." forever.
+// Errors without an id (e.g. server_error) are retried by the outbox: ignore.
+function markFailed(err) {
+  if (typeof err.id !== "string") return;
+  for (const [key, log] of chats) {
+    const msg = log.find((m) => m.id === err.id && m.pending);
+    if (!msg) continue;                           // already failed or acked: nothing to do
+    msg.pending = false;
+    msg.failed = err.detail || err.code || "rejected by the server";
+    if (key === currentChat && !$("screen-chat").hidden) renderMessages();
+    return;
+  }
+}
+
 // Called by S1's Reliability for every NEW message (already de-duplicated)
 function onIncoming(msg) {
-  if (!msg || msg.type !== "msg") return;         // e.g. {"type":"error"}: not a chat message
+  if (msg && msg.type === "error") return markFailed(msg);
+  if (!msg || msg.type !== "msg") return;
   const key = addToLog(msg);
   saveLogs();
   if (key === currentChat && !$("screen-chat").hidden) {
@@ -260,7 +278,7 @@ function renderMessages() {
 function makeBubble(msg) {
   const mine = msg.from === me;
   const bubble = document.createElement("div");
-  bubble.className = "bubble" + (mine ? " mine" : "");
+  bubble.className = "bubble" + (mine ? " mine" : "") + (msg.failed ? " failed" : "");
 
   if (!mine && currentChat.startsWith("group:")) {  // sender name in groups
     const sender = document.createElement("div");
@@ -276,7 +294,9 @@ function makeBubble(msg) {
 
   const meta = document.createElement("div");
   meta.className = "meta";
-  meta.textContent = formatTime(msg.ts) + (mine ? (msg.pending ? " · sending..." : " · sent") : "");
+  let state = "";
+  if (mine) state = msg.failed ? " · failed: " + msg.failed : msg.pending ? " · sending..." : " · sent";
+  meta.textContent = formatTime(msg.ts) + state;   // textContent: the server text is not HTML
 
   bubble.append(body, meta);
   return bubble;
