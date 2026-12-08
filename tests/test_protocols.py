@@ -97,7 +97,8 @@ def test_ws_not_a_group_member_is_refused_with_id(client):
     ta = make_user(client, "alice")
     tb = make_user(client, "bob")
     make_user(client, "carol")
-    r = client.post("/api/groups", json={"name": "g", "members": ["carol"]},
+    make_user(client, "dave")
+    r = client.post("/api/groups", json={"name": "g", "members": ["carol", "dave"]},
                     headers={"Authorization": "Bearer " + tb})
     gid = r.json()["id"]                                  # alice is NOT in this group
     with client.websocket_connect("/ws?token=" + ta) as a:
@@ -126,7 +127,8 @@ def test_http_bad_body_is_400_with_message_id(client):
 def test_http_not_a_group_member_is_403_with_id(client):
     ta, tb = make_user(client, "alice"), make_user(client, "bob")
     make_user(client, "carol")
-    gid = client.post("/api/groups", json={"name": "g", "members": ["carol"]},
+    make_user(client, "dave")
+    gid = client.post("/api/groups", json={"name": "g", "members": ["carol", "dave"]},
                       headers={"Authorization": "Bearer " + tb}).json()["id"]
     r = client.post("/api/messages", content=msg(31, "group:%d" % gid),
                     headers={"Authorization": "Bearer " + ta})
