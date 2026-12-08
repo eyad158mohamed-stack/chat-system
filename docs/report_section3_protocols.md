@@ -23,7 +23,7 @@
 | Ack | in-band `ack` frame | HTTP response |
 | Resume | explicit `sync` message | built in (`Last-Event-ID`) |
 | Liveness | ping/pong frames | heartbeat POSTs |
-| Bytes sent / 100-char msg | 187 | 454 (HTTP headers) |
-| Round trip (mean, 100 msgs) | 0.90 ms | 1.58 ms |
+| Bytes sent / 100 B msg | 190 | 458 (HTTP headers) |
+| One-way latency (mean, 200 samples, see 5.1) | 1.61 ms | 4.32 ms |
 
-- A wins on latency and bytes: no new request or headers per message. B is plain HTTP: easy to debug with `curl`, passes proxies, and resumes by itself.
+- A wins on latency and bytes: no new request or headers per message, and the gap grows with load (6.2 vs 33.7 ms at 50 clients, see 5.2). B is plain HTTP: easy to debug with `curl`, passes proxies, and resumes by itself.
