@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Student 2 protocol tester</title>
+<style>
+ body{font-family:system-ui,sans-serif;margin:0;padding:10px;max-width:640px}
+ h1{font-size:18px;margin:0 0 8px}
+ label{display:block;font-size:13px;margin-top:8px}
+ input,select,textarea,button{font-size:16px;padding:8px;width:100%;box-sizing:border-box}
+ .row{display:flex;gap:6px;margin-top:8px}.row button{flex:1}
+ #dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:#c33;margin-right:6px}
+ #log{white-space:pre-wrap;overflow-wrap:anywhere;background:#111;color:#cfc;font:12px monospace;padding:8px;height:260px;overflow:auto;margin-top:8px}
+</style></head><body>
+<h1><span id="dot"></span><span id="st">offline</span> &mdash; Student 2 transport tester</h1>
+<label>Username<input id="user" value="alice" autocapitalize="off"></label>
+<label>Password<input id="pass" type="password" value="pass1234"></label>
+<div class="row"><button id="bLogin">Register + log in</button></div>
+<label>Protocol<select id="proto"><option value="ws">A: WebSocket + JSON</option><option value="sse">B: HTTP + SSE</option></select></label>
+<div class="row"><button id="bConnect">Connect</button><button id="bClose">Close</button></div>
+<label>To (username or group:7)<input id="to" value="bob" autocapitalize="off"></label>
+<label>Message<textarea id="body" rows="3"></textarea></label>
+<div class="row"><button id="bSend">Send</button><button id="bSpecial">Special chars</button><button id="bBurst">Burst 1-20</button></div>
+<div id="log"></div>
+<script src="js/transport/ws.js"></script>
+<script src="js/transport/sse.js"></script>
+<script src="js/transport/index.js"></script>
+<script>
+ var $ = function (i) { return document.getElementById(i); };
+ var t = null, lastSeq = 0, seen = {}, token = "";
+ // Logs in through Student 3's real API. Register fails harmlessly if the user exists.
+ $("bLogin").onclick = async function () {
+   var body = JSON.stringify({ user: $("user").value.trim(), pass: $("pass").value });
+   var h = { "Content-Type": "application/json" };
+   await fetch("/api/register", { method: "POST", headers: h, body: body });
+   var r = await fetch("/api/login", { method: "POST", headers: h, body: body });
+   var j = await r.json();
+   if (r.ok) { token = j.token; log("[login] ok as " + $("user").value.trim()); }
+   else log("[login failed] " + (j.detail || r.status));
+ };
+ function log(s) { var l = $("log"); l.textContent += s + "\n"; l.scrollTop = l.scrollHeight; }
+ function uuid() { var a = new Uint8Array(16); crypto.getRandomValues(a);
+   return Array.prototype.map.call(a, function (b) { return ("0" + b.toString(16)).slice(-2); }).join(""); }
+ $("proto").value = getProtocol();
+ $("proto").onchange = function () { setProtocol($("proto").value); };
+ $("bConnect").onclick = function () {
+   if (t) t.close();
+   t = createTransport($("proto").value);
+   if (!token) return log("log in first");
+   t.connect({ token: token, getLastSeq: function () { return lastSeq; },
+     onStatus: function (s) { $("st").textContent = s; $("dot").style.background = s === "online" ? "#2a2" : s === "connecting" ? "#e90" : "#c33"; log("[status] " + s); },
+     onEvent: function (ev) {
+       if (ev.type === "ping") return;
+       if (ev.type === "msg") { if (seen[ev.id]) { log("[dup ignored] seq " + ev.seq); return; } seen[ev.id] = 1; lastSeq = Math.max(lastSeq, ev.seq); }
+       log("<- " + JSON.stringify(ev)); } });
+ };
+ $("bClose").onclick = function () { if (t) t.close(); };
+ function send(body) {
+   if (!t) return log("connect first");
+   var env = { type: "msg", id: uuid(), to: $("to").value.trim(), body: body };
+   t.send(env).then(function (a) { log("[ack] seq " + a.seq); }, function (e) { log("[send failed] " + e.message + (e.permanent ? " (permanent)" : "")); });
+ }
+ $("bSend").onclick = function () { send($("body").value); };
+ $("bSpecial").onclick = function () { send('\u0645\u0631\u062d\u0628\u0627 "quoted" \'single\' {braces} | pipe \\ backslash\nliteral \\n and \\t as text\nthird line \u{1F600} <b>not bold</b>'); };
+ $("bBurst").onclick = function () { for (var i = 1; i <= 20; i++) send(String(i)); };
+</script></body></html>
