@@ -89,12 +89,30 @@
     }
   }
 
+  function failOutboxItem(item, error) {
+    if (!outbox.some(entry => entry.id === item.id)) return;
+    removeOutboxItem(item.id);
+    if (typeof onIncoming === "function") {
+      onIncoming({
+        type: "error",
+        id: item.id,
+        code: error.code || "send_failed",
+        detail: error.message || "The server rejected this message",
+        permanent: true
+      });
+    }
+  }
+
   function handleEvent(event) {
     lastActivity = Date.now();
     if (!event || typeof event !== "object") return;
     if (event.type === "ack" && typeof event.id === "string") {
       removeOutboxItem(event.id);
       return;
+    }
+    if (event.type === "error" && typeof event.id === "string"
+        && (event.code === "bad_request" || event.code === "forbidden")) {
+      removeOutboxItem(event.id);
     }
     if (event.type === "ping") return;
     if (event.type === "msg") {
@@ -181,7 +199,11 @@
         ts: item.ts
       });
       if (result && result.type) handleEvent(result);
-    } catch {
+    } catch (error) {
+      if (error && error.permanent) {
+        failOutboxItem(item, error);
+        return;
+      }
       connecting = false;
       scheduleReconnect();
     }
