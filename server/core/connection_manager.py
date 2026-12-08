@@ -1,11 +1,15 @@
 from collections import defaultdict
 
-_sessions = defaultdict(set)  
+from server.metrics import collector as metrics
+
+_sessions = defaultdict(set)
 
 
 def register(session):
-    _sessions[session.user].add(session)
-    # TODO: metrics.connection_opened(session.protocol) once S4 merges
+    sessions = _sessions[session.user]
+    if session not in sessions:
+        sessions.add(session)
+        metrics.connection_opened(session.protocol)
 
 
 def unregister(session):
@@ -15,7 +19,7 @@ def unregister(session):
         users_set.discard(session)
         if not users_set:
             del _sessions[session.user]
-        # TODO: metrics.connection_closed(session.protocol)
+        metrics.connection_closed(session.protocol)
 
 
 def sessions_for(user):
