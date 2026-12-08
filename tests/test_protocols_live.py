@@ -187,7 +187,7 @@ def test_sse_heartbeat_keeps_stream_alive_and_missing_heartbeat_drops_it(server)
         alive, dead = [], []
         a = asyncio.create_task(sse_events(server, t1, alive, after=10 ** 9, heartbeat=True))
         b = asyncio.create_task(sse_events(server, t2, dead, after=10 ** 9, heartbeat=False))
-        await asyncio.sleep(0.5)
+        await asyncio.sleep(2)
         before = (count_for("beating"), count_for("silent"))
         await asyncio.sleep(7)
         after = (count_for("beating"), count_for("silent"))
