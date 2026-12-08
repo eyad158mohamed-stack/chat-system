@@ -11,8 +11,6 @@ CSEN 503 (Winter 2026), GUC. A chat app that runs on a laptop server and is used
 
 ![Architecture](docs/architecture.svg)
 
-> Status: draft. Sections marked *(coming)* are filled in as each part is merged.
-
 ---
 
 ## 1. Requirements
@@ -118,7 +116,7 @@ chat-system/
 ## 9. Documents
 
 - Design report: [docs/design.pdf](docs/design.pdf) (source: `docs/design.md`; rebuild with `python docs/build_pdf.py`)
-- Protocol specification: [server/protocols/PROTOCOLS.md](server/protocols/PROTOCOLS.md) *(coming, Student 2)*
+- Protocol specification: [server/protocols/PROTOCOLS.md](server/protocols/PROTOCOLS.md)
 
 ## 10. Team
 
