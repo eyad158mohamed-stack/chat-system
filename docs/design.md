@@ -54,10 +54,10 @@ CSEN 503 Winter 2026 · Team: Mahmoud Nasralla (S1), Omar Sherif (S2), Eyad Moha
 
 ## 4. Additional features (Student 3)
 
-- **Registration and stored history:** `POST /api/register` and `/api/login`. Passwords are stored as PBKDF2-SHA256 hashes with a random 16-byte salt, never in plain text; login returns a random token kept in the `tokens` table, so a phone stays logged in after a server restart. Every message is stored once in SQLite (`messages`: unique `msg_id`, increasing `seq`), so a user who logs in on any device gets the full history.
-- **Group chat:** `POST /api/groups` creates a group (name 1-80 characters); every member must be an existing user and the group is created in one transaction, so a bad member list creates nothing. A group message is addressed `group:<id>`, stored once, and delivered to every member; a non-member who sends to the group gets `403 forbidden`.
-- **Design decision:** one `messages` table for direct and group messages (recipient = user or `group:<id>`), so the same `seq`, ack, sync and de-dup logic serves both.
-- **Limits:** the "at least 3 people" rule is checked in the UI, not by the server; tokens do not expire; there is no logout endpoint (the phone forgets its token).
+- **Registration and persistent history:** `POST /api/register` and `POST /api/login` store passwords as PBKDF2-HMAC-SHA256 hashes (600,000 iterations) with random 16-byte salts. Login issues a random token stored in SQLite and saved by the browser, so a server restart does not invalidate it. Messages are stored once with a unique `msg_id` and increasing `seq`; clients can sync stored history after reconnecting.
+- **Group chat:** `POST /api/groups` accepts names of 1–80 characters. The server deduplicates member names, counts the creator, and returns HTTP 422 if the group has fewer than three unique members. It verifies that members exist and creates the group and memberships in one transaction. Group messages use `group:<id>`; non-members receive HTTP 403.
+- **Design decision:** Direct and group messages share one `messages` table and the same sequence, acknowledgement, synchronization, and de-duplication logic. Offline group members can retrieve stored messages after reconnecting.
+- **Limits:** Tokens do not expire, and there is no server-side logout or token-revocation endpoint; client logout clears only its local token. History sync is limited to 500 messages per request, and SQLite is a single-server store.
 
 ## 5. Performance evaluation
 
