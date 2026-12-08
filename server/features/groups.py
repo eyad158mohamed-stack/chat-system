@@ -65,6 +65,11 @@ async def create_group(
     if not name or len(name) > 80:
         raise HTTPException(status_code=422, detail="Group name must be 1-80 characters")
     members = list(dict.fromkeys(member.strip() for member in request.members if member.strip()))
+    if len({username, *members}) < 3:
+        raise HTTPException(
+            status_code=422,
+            detail="A group must have at least 3 members, including its creator.",
+        )
     try:
         group_id = await db.create_group(name, username, members)
     except ValueError as error:
