@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<!--
+  client/dashboard.html
+  Owner: Student 4 (UI, Monitoring & Evaluation)
+
+  Live server dashboard, shown on the laptop during the demo.
+  It opens ONE Server-Sent Events stream to /metrics/stream.
+  The server sends a snapshot every second; we redraw the tiles and the chart.
+  No reload, no libraries (works without internet).
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chat Server - Live Metrics</title>
+  <style>
+    body   { margin: 0; padding: 20px; font-family: Arial, sans-serif;
+             background: #111827; color: #e5e7eb; }
+    h1     { margin: 0 0 4px; font-size: 24px; }
+    #status       { font-size: 14px; margin-bottom: 16px; }
+    .dot          { display: inline-block; width: 10px; height: 10px;
+                    border-radius: 50%; margin-right: 6px; background: #f59e0b; }
+    .dot.online   { background: #22c55e; }
+    .dot.offline  { background: #ef4444; }
+
+    .layout { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start; }
+    .main   { flex: 1; min-width: 320px; }
+
+    .tiles  { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+              gap: 12px; }
+    .tile   { background: #1f2937; border-radius: 10px; padding: 14px; }
+    .tile .label { font-size: 13px; color: #9ca3af; }
+    .tile .value { font-size: 34px; font-weight: bold; margin-top: 4px; }
+    .tile .small { font-size: 13px; color: #9ca3af; margin-top: 2px; }
+    .tile.big    { background: #1e3a8a; }
+
+    .panel  { background: #1f2937; border-radius: 10px; padding: 14px; margin-top: 16px; }
+    .panel h2 { margin: 0 0 8px; font-size: 15px; color: #9ca3af; font-weight: normal; }
+    canvas  { width: 100%; height: 200px; display: block; }
+
+    .side   { width: 240px; }
+    .side img { width: 100%; background: white; border-radius: 10px; }
+    #users  { margin: 0; padding-left: 18px; line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <h1>Chat Server - Live Metrics</h1>
+  <div id="status"><span class="dot" id="status-dot"></span><span id="status-text">connecting...</span></div>
+
+  <div class="layout">
+    <div class="main">
+      <!-- Number tiles: each <span id="..."> is filled in by JavaScript -->
+      <div class="tiles">
+        <div class="tile big">
+          <div class="label">Active connections</div>
+          <div class="value" id="active">0</div>
+          <div class="small">WebSocket <span id="ws">0</span> &middot; SSE <span id="sse">0</span></div>
+        </div>
+        <div class="tile">
+          <div class="label">Messages in / s</div>
+          <div class="value" id="msgs-in">0</div>
+          <div class="small"><span id="bytes-in">0</span> bytes/s</div>
+        </div>
+        <div class="tile">
+          <div class="label">Messages out / s</div>
+          <div class="value" id="msgs-out">0</div>
+          <div class="small"><span id="bytes-out">0</span> bytes/s</div>
+        </div>
+        <div class="tile">
+          <div class="label">Processing time</div>
+          <div class="value"><span id="avg-ms">0</span> ms</div>
+          <div class="small">avg &middot; p95 <span id="p95-ms">0</span> ms</div>
+        </div>
+        <div class="tile">
+          <div class="label">Totals</div>
+          <div class="value" id="msgs-total">0</div>
+          <div class="small">messages &middot; conns opened <span id="opened">0</span>
+            / closed <span id="closed">0</span></div>
+        </div>
+        <div class="tile">
+          <div class="label">Uptime</div>
+          <div class="value" id="uptime">0s</div>
+        </div>
+      </div>
+
+      <!-- Live chart of messages in per second, drawn by hand on a canvas -->
+      <div class="panel">
+        <h2>Messages in per second (last 60 s)</h2>
+        <canvas id="chart"></canvas>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="panel" style="margin-top:0">
+        <h2>Scan to join</h2>
+        <!-- QR saved by Student 1's run.py. Hidden if it does not exist yet. -->
+        <img id="qr" src="/dashboard/qr.png" alt="QR code" onerror="this.style.display='none'">
+      </div>
+      <div class="panel">
+        <h2>Online users</h2>
+        <ul id="users"><li>none</li></ul>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const HISTORY_SECONDS = 60;
+    const history = [];                 // last 60 values of msgs_in_per_s
+
+    // Put a value into the element with this id (textContent = plain text, safe)
+    function show(id, value) {
+      document.getElementById(id).textContent = value;
+    }
+
+    function setStatus(state, text) {
+      document.getElementById("status-dot").className = "dot " + state;
+      show("status-text", text);
+    }
+
+    function formatUptime(seconds) {
+      const h = Math.floor(seconds / 3600);
+      const m = Math.floor((seconds % 3600) / 60);
+      const s = seconds % 60;
+      return (h ? h + "h " : "") + (h || m ? m + "m " : "") + s + "s";
+    }
+
+    // Fill every tile from one snapshot
+    function updateTiles(snap) {
+      show("active", snap.active_connections);
+      show("ws", snap.by_protocol.ws || 0);
+      show("sse", snap.by_protocol.sse || 0);
+      show("msgs-in", snap.msgs_in_per_s);
+      show("msgs-out", snap.msgs_out_per_s);
+      show("bytes-in", Math.round(snap.bytes_in_per_s));
+      show("bytes-out", Math.round(snap.bytes_out_per_s));
+      show("avg-ms", snap.avg_processing_ms);
+      show("p95-ms", snap.p95_processing_ms);
+      show("msgs-total", snap.messages_total);
+      show("opened", snap.connections_opened);
+      show("closed", snap.connections_closed);
+      show("uptime", formatUptime(snap.uptime_s));
+
+      const list = document.getElementById("users");
+      list.innerHTML = "";               // clear the old list (no user text here)
+      const users = snap.online_users || [];
+      if (users.length === 0) users.push("none");
+      for (const name of users) {
+        const li = document.createElement("li");
+        li.textContent = name;           // textContent: a name can never become HTML
+        list.appendChild(li);
+      }
+    }
+
+    // Draw the line chart of the last 60 values
+    function drawChart() {
+      const canvas = document.getElementById("chart");
+      const ctx = canvas.getContext("2d");
+      // Match the drawing size to the size on screen so lines stay sharp
+      canvas.width = canvas.clientWidth;
+      canvas.height = canvas.clientHeight;
+      const w = canvas.width, h = canvas.height, pad = 30;
+
+      ctx.clearRect(0, 0, w, h);
+      const maxValue = Math.max(1, ...history);   // top of the chart
+
+      // Axes and labels
+      ctx.strokeStyle = "#4b5563";
+      ctx.fillStyle = "#9ca3af";
+      ctx.font = "12px Arial";
+      ctx.beginPath();
+      ctx.moveTo(pad, 5); ctx.lineTo(pad, h - pad); ctx.lineTo(w - 5, h - pad);
+      ctx.stroke();
+      ctx.fillText(maxValue.toFixed(1), 2, 14);
+      ctx.fillText("0", 18, h - pad);
+      ctx.fillText("-60 s", pad, h - 10);
+      ctx.fillText("now", w - 30, h - 10);
+
+      // The line
+      ctx.strokeStyle = "#60a5fa";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      history.forEach((value, i) => {
+        const x = pad + (i / (HISTORY_SECONDS - 1)) * (w - pad - 5);
+        const y = (h - pad) - (value / maxValue) * (h - pad - 10);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    // Open the live stream. The browser reconnects by itself if it drops.
+    const stream = new EventSource("/metrics/stream");
+
+    stream.onopen = () => setStatus("online", "live - updating every second");
+
+    stream.onmessage = (event) => {
+      const snap = JSON.parse(event.data);
+      updateTiles(snap);
+      history.push(snap.msgs_in_per_s);
+      if (history.length > HISTORY_SECONDS) history.shift();   // keep 60 values
+      drawChart();
+    };
+
+    stream.onerror = () => setStatus("offline", "server not reachable - retrying...");
+
+    window.addEventListener("resize", drawChart);
+  </script>
+</body>
+</html>

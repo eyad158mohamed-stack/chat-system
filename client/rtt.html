@@ -1,0 +1,109 @@
+<!doctype html>
+<!--
+  client/rtt.html
+  Owner: Student 4 - Experiment 1, real-phone part.
+  Each phone opens http://<laptop-ip>:8000/rtt.html and taps "Run test".
+  It sends 20 messages over Protocol A, then 20 over Protocol B, and measures the
+  round-trip time send -> ack on the phone's own clock (phone and laptop clocks differ,
+  so one-way time is not possible). The results are saved on the laptop in
+  benchmarks/results/phones_rtt.csv (POST /metrics/rtt).
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Phone RTT test</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; padding: 14px; max-width: 520px; }
+    h1 { font-size: 20px; margin: 0 0 10px; }
+    label { display: block; margin-top: 10px; font-size: 14px; }
+    input, button { font-size: 17px; padding: 10px; width: 100%; box-sizing: border-box; min-height: 44px; }
+    button { margin-top: 14px; background: #2563eb; color: #fff; border: 0; border-radius: 8px; }
+    button:disabled { background: #999; }
+    #out { white-space: pre-wrap; font: 14px monospace; background: #f3f4f6; padding: 10px; margin-top: 14px; }
+  </style>
+</head>
+<body>
+  <h1>Phone round-trip test</h1>
+  <label>Phone name <input id="device" placeholder="e.g. aly-iphone" autocapitalize="off"></label>
+  <label>Distance from hotspot <input id="distance" value="1 m"></label>
+  <button id="run">Run test (20 messages per protocol)</button>
+  <div id="out">Ready.</div>
+
+  <script src="js/transport/ws.js"></script>
+  <script src="js/transport/sse.js"></script>
+  <script src="js/transport/index.js"></script>
+  <script>
+    "use strict";
+    const $ = (id) => document.getElementById(id);
+    const COUNT = 20;
+    const out = (text) => { $("out").textContent += "\n" + text; };
+
+    function newId() {
+      const bytes = crypto.getRandomValues(new Uint8Array(16));
+      return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    async function loginAs(user) {
+      const body = JSON.stringify({ user, pass: "rtt_pass_123" });   // test account only
+      const headers = { "Content-Type": "application/json" };
+      await fetch("/api/register", { method: "POST", headers, body });  // fails if it exists: fine
+      const r = await fetch("/api/login", { method: "POST", headers, body });
+      if (!r.ok) throw new Error("login failed (" + r.status + ")");
+      return (await r.json()).token;
+    }
+
+    function connect(kind, token) {
+      return new Promise((resolve, reject) => {
+        const t = createTransport(kind);
+        const timer = setTimeout(() => reject(new Error(kind + " did not connect")), 10000);
+        t.connect({
+          token,
+          getLastSeq: () => 1e9,                 // do not download old messages
+          onEvent: () => {},
+          onStatus: (s) => { if (s === "online") { clearTimeout(timer); resolve(t); } },
+        });
+      });
+    }
+
+    const stats = (xs) => {
+      const s = [...xs].sort((a, b) => a - b);
+      const mean = s.reduce((a, b) => a + b, 0) / s.length;
+      return { mean: mean.toFixed(1), median: s[Math.floor(s.length / 2)].toFixed(1),
+               p95: s[Math.ceil(0.95 * s.length) - 1].toFixed(1) };
+    };
+
+    $("run").onclick = async () => {
+      const device = $("device").value.trim().replace(/[^A-Za-z0-9_.-]/g, "_");
+      if (!device) { alert("Enter a phone name"); return; }
+      $("run").disabled = true;
+      $("out").textContent = "Logging in...";
+      try {
+        const user = "rtt_" + device;
+        const token = await loginAs(user);
+        for (const kind of ["ws", "sse"]) {
+          out("Protocol " + (kind === "ws" ? "A (WebSocket)" : "B (HTTP + SSE)") + "...");
+          const t = await connect(kind, token);
+          const samples = [];
+          for (let i = 0; i < COUNT; i++) {
+            const start = performance.now();
+            await t.send({ type: "msg", id: newId(), to: user, body: "rtt " + i, ts: Date.now() });
+            samples.push(performance.now() - start);
+          }
+          t.close();
+          const s = stats(samples);
+          out(`  mean ${s.mean} ms · median ${s.median} ms · p95 ${s.p95} ms`);
+          await fetch("/metrics/rtt", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ device, protocol: kind, distance: $("distance").value, samples }),
+          });
+        }
+        out("Done. Results saved on the laptop.");
+      } catch (err) {
+        out("Error: " + err.message);
+      }
+      $("run").disabled = false;
+    };
+  </script>
+</body>
+</html>

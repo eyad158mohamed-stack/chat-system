@@ -1,0 +1,5 @@
+members,kind,n,mean,median,p95,lost,server_processing_ms,setup
+2,one-to-one,100,1.258,1.132,1.916,0,0.705,"laptop=DESKTOP-OCNDCMJ cpu=Intel64 Family 6 Model 142 Stepping 11, GenuineIntel python=3.12.10 protocol=ws clients=2 body=100B distance=bots on the server laptop (loopback)"
+3,group,100,2.006,2.127,2.433,0,1.187,"laptop=DESKTOP-OCNDCMJ cpu=Intel64 Family 6 Model 142 Stepping 11, GenuineIntel python=3.12.10 protocol=ws clients=3 body=100B distance=bots on the server laptop (loopback)"
+10,group,100,2.226,2.121,2.953,0,1.045,"laptop=DESKTOP-OCNDCMJ cpu=Intel64 Family 6 Model 142 Stepping 11, GenuineIntel python=3.12.10 protocol=ws clients=10 body=100B distance=bots on the server laptop (loopback)"
+25,group,100,3.287,3.154,4.159,0,1.146,"laptop=DESKTOP-OCNDCMJ cpu=Intel64 Family 6 Model 142 Stepping 11, GenuineIntel python=3.12.10 protocol=ws clients=25 body=100B distance=bots on the server laptop (loopback)"

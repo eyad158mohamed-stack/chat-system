@@ -1,0 +1,11 @@
+protocol,clients,sent,delivered,n,mean,median,p95,throughput_msg_s,server_cpu_pct,setup
+ws,2,60,60,60,3.244,3.121,4.953,1.84,0.0,"laptop=DESKTOP-OCNDCMJ cpu=Intel64 Family 6 Model 142 Stepping 11, GenuineIntel python=3.12.10 protocol=ws clients=2 body=100B distance=bots on the server laptop (loopback)"
+ws,5,150,150,150,3.228,3.213,5.015,4.51,0.1,"laptop=DESKTOP-OCNDCMJ cpu=Intel64 Family 6 Model 142 Stepping 11, GenuineIntel python=3.12.10 protocol=ws clients=5 body=100B distance=bots on the server laptop (loopback)"
+ws,10,300,300,300,3.315,3.057,5.712,9.08,0.0,"laptop=DESKTOP-OCNDCMJ cpu=Intel64 Family 6 Model 142 Stepping 11, GenuineIntel python=3.12.10 protocol=ws clients=10 body=100B distance=bots on the server laptop (loopback)"
+ws,25,750,750,750,4.863,4.007,10.446,22.6,0.3,"laptop=DESKTOP-OCNDCMJ cpu=Intel64 Family 6 Model 142 Stepping 11, GenuineIntel python=3.12.10 protocol=ws clients=25 body=100B distance=bots on the server laptop (loopback)"
+ws,50,1500,1500,1500,6.232,5.247,13.968,45.12,0.7,"laptop=DESKTOP-OCNDCMJ cpu=Intel64 Family 6 Model 142 Stepping 11, GenuineIntel python=3.12.10 protocol=ws clients=50 body=100B distance=bots on the server laptop (loopback)"
+sse,2,60,60,60,8.869,7.999,16.938,1.81,0.1,"laptop=DESKTOP-OCNDCMJ cpu=Intel64 Family 6 Model 142 Stepping 11, GenuineIntel python=3.12.10 protocol=sse clients=2 body=100B distance=bots on the server laptop (loopback)"
+sse,5,150,150,150,9.984,8.866,16.707,4.49,0.1,"laptop=DESKTOP-OCNDCMJ cpu=Intel64 Family 6 Model 142 Stepping 11, GenuineIntel python=3.12.10 protocol=sse clients=5 body=100B distance=bots on the server laptop (loopback)"
+sse,10,300,300,300,14.153,11.506,30.632,8.99,0.3,"laptop=DESKTOP-OCNDCMJ cpu=Intel64 Family 6 Model 142 Stepping 11, GenuineIntel python=3.12.10 protocol=sse clients=10 body=100B distance=bots on the server laptop (loopback)"
+sse,25,750,750,750,18.541,17.682,36.32,22.34,0.7,"laptop=DESKTOP-OCNDCMJ cpu=Intel64 Family 6 Model 142 Stepping 11, GenuineIntel python=3.12.10 protocol=sse clients=25 body=100B distance=bots on the server laptop (loopback)"
+sse,50,1500,1500,1500,33.652,30.847,67.022,43.47,1.7,"laptop=DESKTOP-OCNDCMJ cpu=Intel64 Family 6 Model 142 Stepping 11, GenuineIntel python=3.12.10 protocol=sse clients=50 body=100B distance=bots on the server laptop (loopback)"

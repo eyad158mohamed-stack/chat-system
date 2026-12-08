@@ -1,6 +1,7 @@
 import time
 
 from server.core import connection_manager
+from server.metrics import collector as metrics
 from server.storage import db
 
 try:
@@ -22,6 +23,7 @@ async def get_recipients(sender, to):
 
 
 async def handle_message(user, env):
+    started = time.perf_counter()
     if groups is None:
         recipients = await get_recipients(user, env["to"])
     else:
@@ -48,6 +50,7 @@ async def handle_message(user, env):
         for name in set(recipients) | {user}:
             for session in connection_manager.sessions_for(name):
                 session.push(out)
+    metrics.processing_time((time.perf_counter() - started) * 1000)
     return {"type": "ack", "id": env["id"], "seq": seq}
 
 

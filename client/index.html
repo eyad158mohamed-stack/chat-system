@@ -1,11 +1,108 @@
-<!doctype html>
-<html>
+<!DOCTYPE html>
+<!--
+  client/index.html
+  Owner: Student 4 (UI, Monitoring & Evaluation)
+
+  The phone web app. ONE page with 5 screens (<section> elements).
+  Only one screen is visible at a time: app.js shows one and hides the others.
+    screen-login     Login / Register
+    screen-list      Chat list (users + groups)
+    screen-newgroup  New group form (opened from the chat list)
+    screen-chat      Chat view (messages + composer)
+    screen-settings  Settings (protocol, current user, logout)
+-->
+<html lang="en">
 <head>
   <meta charset="utf-8">
+  <!-- Makes the page fit the phone screen instead of a zoomed-out desktop page -->
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Chat</title>
+  <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <h1>Hello from the server!</h1>
+
+  <!-- ===== Screen 1: Login / Register ===== -->
+  <section id="screen-login" class="screen">
+    <div class="login-box">
+      <h1>Chat</h1>
+      <input id="login-user" placeholder="Username" autocomplete="username"
+             autocapitalize="none" autocorrect="off">
+      <input id="login-pass" type="password" placeholder="Password"
+             autocomplete="current-password">
+      <p id="login-error" class="error"></p>
+      <button id="btn-login">Log in</button>
+      <button id="btn-register" class="secondary">Register</button>
+    </div>
+  </section>
+
+  <!-- ===== Screen 2: Chat list ===== -->
+  <section id="screen-list" class="screen" hidden>
+    <header class="bar">
+      <span class="status-dot" id="list-status"></span>
+      <h2>Chats</h2>
+      <button id="btn-settings" class="icon" aria-label="Settings">&#9881;</button>
+    </header>
+    <div class="list-actions">
+      <button id="btn-new-group">+ New group</button>
+    </div>
+    <ul id="chat-list" class="chat-list"></ul>
+  </section>
+
+  <!-- ===== New group form (opened from the chat list) ===== -->
+  <section id="screen-newgroup" class="screen" hidden>
+    <header class="bar">
+      <button id="btn-newgroup-back" class="icon" aria-label="Back">&#8249;</button>
+      <h2>New group</h2>
+    </header>
+    <div class="form">
+      <input id="group-name" placeholder="Group name">
+      <p class="hint">Pick at least 2 other members:</p>
+      <ul id="member-list" class="member-list"></ul>
+      <p id="group-error" class="error"></p>
+      <button id="btn-create-group">Create group</button>
+    </div>
+  </section>
+
+  <!-- ===== Screen 3: Chat view ===== -->
+  <section id="screen-chat" class="screen" hidden>
+    <header class="bar">
+      <button id="btn-chat-back" class="icon" aria-label="Back">&#8249;</button>
+      <h2 id="chat-title" dir="auto"></h2>
+      <span class="status-dot" id="chat-status"></span>
+    </header>
+    <div id="messages" class="messages"></div>
+    <form id="composer" class="composer">
+      <!-- textarea (not input) so multi-line messages work; dir="auto" for Arabic -->
+      <textarea id="composer-text" rows="1" dir="auto" placeholder="Message"></textarea>
+      <button type="submit">Send</button>
+    </form>
+  </section>
+
+  <!-- ===== Screen 4: Settings ===== -->
+  <section id="screen-settings" class="screen" hidden>
+    <header class="bar">
+      <button id="btn-settings-back" class="icon" aria-label="Back">&#8249;</button>
+      <h2>Settings</h2>
+    </header>
+    <div class="form">
+      <p>Logged in as <b id="settings-user"></b></p>
+      <p class="hint">Protocol</p>
+      <label class="option">
+        <input type="radio" name="proto" value="ws"> WebSocket (Protocol A)
+      </label>
+      <label class="option">
+        <input type="radio" name="proto" value="sse"> HTTP + SSE (Protocol B)
+      </label>
+      <button id="btn-logout" class="danger">Log out</button>
+    </div>
+  </section>
+
+  <!-- Teammates' files first (they define the functions), then mine. -->
+  <script src="js/transport/ws.js"></script>      <!-- S2 -->
+  <script src="js/transport/sse.js"></script>     <!-- S2 -->
+  <script src="js/transport/index.js"></script>   <!-- S2: createTransport() -->
+  <script src="js/reliability.js"></script>       <!-- S1: Reliability -->
+  <script src="js/account.js"></script>           <!-- S3: login(), listUsers() ... -->
+  <script src="js/app.js"></script>               <!-- S4: everything you see -->
 </body>
 </html>
