@@ -131,3 +131,16 @@ def test_processing_total_gives_exact_average_between_two_snapshots():
     total = after["processing_ms_total"] - before["processing_ms_total"]
     assert count == 3
     assert total / count == 2.0
+
+
+def test_dashboard_qr_code_is_a_png():
+    # The dashboard's "Scan to join" picture works even without docs/qr.png
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from server.metrics.routes import router
+
+    app = FastAPI()
+    app.include_router(router)
+    response = TestClient(app).get("/dashboard/qr.png")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/png"

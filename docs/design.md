@@ -4,10 +4,9 @@ CSEN 503 Winter 2026 · Team: Mahmoud Nasralla (S1), Omar Sherif (S2), Eyad Moha
 
 ## 1. Overview and architecture
 
-- **Goal:** phones on one Wi-Fi chat in real time through a laptop server; no message lost, duplicated or reordered.
-- **Stack:** Python 3.12 + FastAPI on `0.0.0.0:8000`, SQLite; client = one mobile web page (HTML/CSS/JS), opened from a QR code.
-- **Protocols** (switch in Settings): **A** = WebSocket + JSON, **B** = HTTP POST + Server-Sent Events. Ack only after the message is saved; client outbox + resend; global `seq`, unique `id`.
-- **Extra features:** registration with stored history, group chat. **Monitoring:** live dashboard at `/dashboard`.
+- **Goal:** phones on one Wi-Fi chat in real time through a laptop server; nothing lost, duplicated or reordered.
+- **Stack:** Python 3.12 + FastAPI + SQLite on the laptop (port 8000); one mobile web page (HTML/CSS/JS) opened from a QR code; protocol **A** (WebSocket) or **B** (HTTP POST + SSE), chosen in Settings.
+- **Extras:** registration with stored history, group chat, live monitoring dashboard (`/dashboard`).
 
 <img class="fig" src="architecture.svg" alt="Architecture: phones connect over Wi-Fi to the FastAPI server (protocols, core router, SQLite storage, metrics)">
 
@@ -17,7 +16,36 @@ CSEN 503 Winter 2026 · Team: Mahmoud Nasralla (S1), Omar Sherif (S2), Eyad Moha
 
 ## 3. Application-layer protocols A and B *(Student 2)*
 
-- *(S2: message types and fields, rules for A and B, and a comparison table.)*
+**Shared envelope (JSON, UTF-8, one line)**
+
+- Types: `msg` (`id`, `to`, `body`; server adds `seq`, `from`, `ts`), `ack` (`id`, `seq`), `sync` (`after`), `ping` / `pong`, `hello` (`sid`), `error` (`code`, `detail`, optional `id`).
+- `json.dumps(ensure_ascii=False)` escapes quotes, `\n`, `\t`, `\`: one frame / one SSE event = exactly one message, never merged or split.
+- Server sets `from` from the login token; id 8-64 chars; body 1-4000 chars; max 16 KB. Bad input -> `error`, connection stays open.
+
+**Protocol A: WebSocket + JSON (`/ws`)**
+
+- One full-duplex TCP connection after an HTTP Upgrade; one envelope per text frame.
+- `msg` up, `ack` + `msg` down on the same socket; on (re)connect the client sends `sync {after: lastSeq}`.
+- Liveness: server `ping` every 4 s, client `pong`; silent > 9 s = closed.
+
+**Protocol B: HTTP REST + Server-Sent Events**
+
+- Send: `POST /api/messages` (Bearer token); the HTTP response body is the ack (400/401/403/500 on errors).
+- Receive: `GET /api/stream` (`text/event-stream`); events `hello`, `msg` (with `id: <seq>`), `ping`.
+- Resume: `?after=<lastSeq>` or `Last-Event-ID`; liveness: `POST /api/heartbeat?sid=` every 3 s.
+
+**How they differ**
+
+| | A: WebSocket | B: HTTP + SSE |
+|---|---|---|
+| Connection | 1 persistent, two-way | 1 request per send + 1 one-way stream |
+| Ack | in-band `ack` frame | HTTP response |
+| Resume | explicit `sync` message | built in (`Last-Event-ID`) |
+| Liveness | ping/pong frames | heartbeat POSTs |
+| Bytes sent / 100-char msg | 187 | 454 (HTTP headers) |
+| Round trip (mean, 100 msgs) | 0.90 ms | 1.58 ms |
+
+- A wins on latency and bytes: no new request or headers per message. B is plain HTTP: easy to debug with `curl`, passes proxies, and resumes by itself.
 
 ## 4. Additional features *(Student 3)*
 
@@ -25,42 +53,35 @@ CSEN 503 Winter 2026 · Team: Mahmoud Nasralla (S1), Omar Sherif (S2), Eyad Moha
 
 ## 5. Performance evaluation
 
-- **Common setup:** demo laptop *(model, CPU)*, Python 3.12, demo phone hotspot, nothing else heavy running; 100 samples per setting (20 for real phones). Bots (`benchmarks/bots.py`) share the server's clock, so one-way latency is exact; phones use round-trip time (send → ack). CSV + PNG per experiment in `benchmarks/results/`.
+- **Setup (all):** HP 15-da1xxx laptop (i5-8265U, 16 GB), Windows 11, Python 3.12; bots (`benchmarks/bots.py`) on the server laptop (loopback, 0 m), same clock → exact one-way latency; 0 messages lost in every run; CSV + charts in `benchmarks/results/`.
 
 ### 5.1 Protocol comparison (A vs B)
 
-- **Setup:** 2 bots, 100 messages each way, body 100 B, then 1 KB; plus 4 real phones, 20 messages per protocol, distance *(… m)* from the hotspot.
-- **Measured:** mean / median / p95 latency (ms) and bytes on the wire per message.
+- 2 bots, 100 messages each way (200 samples), body 100 B and 1 KB; one-way latency and bytes sent per message:
 
 | Protocol | Body | Mean (ms) | Median (ms) | p95 (ms) | Bytes/msg |
 |---|---|---|---|---|---|
-| A: WebSocket | 100 B | – | – | – | – |
-| B: HTTP + SSE | 100 B | – | – | – | – |
-| A: WebSocket | 1 KB | – | – | – | – |
-| B: HTTP + SSE | 1 KB | – | – | – | – |
+| A: WebSocket | 100 B | 1.61 | 1.62 | 2.10 | 190 |
+| B: HTTP + SSE | 100 B | 4.32 | 4.12 | 5.15 | 458 |
+| A: WebSocket | 1 KB | 1.26 | 1.24 | 1.82 | 1114 |
+| B: HTTP + SSE | 1 KB | 4.57 | 4.28 | 5.51 | 1383 |
 
-- **Explanation:** *(expected: B pays for a new HTTP request and headers per send; A reuses one open connection with small frames.)*
+- **Why:** B is ~3× slower and sends ~270 extra bytes: each send is a new HTTP request with headers and a token check; A reuses one open connection (6-byte frame header).
+- **Real phones** (`/rtt.html`, round trip send → ack, 20 per protocol, *(distance)* m from the hotspot): *(results)*.
 
-### 5.2 Scalability
+### 5.2 Scalability and 5.3 Group vs one-to-one
 
-- **Setup:** N = 2, 5, 10, 25, 50 bots, each sends 1 message/s for 30 s to a random peer, on both protocols.
-- **Measured:** mean / p95 latency, total throughput (msg/s), server CPU % (psutil).
-- *(Chart: latency vs N for A and B, side by side with CPU % vs N.)*
-- **Explanation:** *(where latency starts to grow and why: single event loop, one SQLite commit per message, HTTP overhead on B.)*
+- **5.2:** N = 2, 5, 10, 25, 50 bots, each 1 msg/s for 30 s to a random peer. Throughput grows linearly (45 msg/s at N = 50, all delivered). A stays low (mean 3.2 → 6.2 ms, p95 5 → 14 ms); B grows from N = 10 (mean 8.9 → 33.7 ms, p95 17 → 67 ms). Server CPU < 2 % (psutil), so CPU is not the limit: B's extra HTTP request per message queues on the single event loop.
+- **5.3:** 2 (= one-to-one), 3, 10, 25 members, 100 messages each, Protocol A; latency until the last member has it:
 
-### 5.3 Additional feature: group vs one-to-one
+| Members | 2 (DM) | 3 | 10 | 25 |
+|---|---|---|---|---|
+| Mean / p95 to last member (ms) | 1.26 / 1.92 | 2.01 / 2.43 | 2.23 / 2.95 | 3.29 / 4.16 |
+| Server processing (ms) | 0.71 | 1.19 | 1.05 | 1.15 |
 
-- **Setup:** group size 2 (one-to-one), 3, 10, 25 members; 100 messages; Protocol A.
-- **Measured:** latency until the last member receives the message; server processing time per message.
+- **Why:** delivery grows with members (one send per session), but server time stays ~1 ms: a group message is stored **once** (`group:id`), so database cost is flat.
 
-| Members | Mean to last member (ms) | p95 (ms) | Server processing (ms) |
-|---|---|---|---|
-| 2 (DM) | – | – | – |
-| 3 | – | – | – |
-| 10 | – | – | – |
-| 25 | – | – | – |
-
-- **Explanation:** *(expected: fan-out cost grows with the number of members; the message is stored once, so database cost stays flat.)*
+<div class="charts"><img src="../benchmarks/results/scalability.png" alt="Scalability"><img src="../benchmarks/results/groups.png" alt="Group vs one-to-one"></div>
 
 ## 6. How to run and team contributions
 

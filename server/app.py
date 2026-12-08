@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from server.core import connection_manager, heartbeat
 from server.features import auth, groups
 from server.metrics.routes import router as metrics_router  # Student 4
+from server.protocols import http_sse_protocol, ws_protocol
 from server.storage import db
 
 
@@ -28,13 +29,15 @@ async def lifespan(app):
 
 app = FastAPI(lifespan=lifespan)
 
-# Student 3: /api/register, /api/login, /api/users (online dots come from S1's connection manager)
+# Student 3: /api/register, /api/login, /api/users, /api/groups (online dots from S1's connection manager)
 auth.set_online_users_provider(connection_manager.online_users)
 app.include_router(auth.router)
 app.include_router(groups.router)
+# Student 2: Protocol A (/ws) and Protocol B (/api/messages, /api/stream)
+app.include_router(ws_protocol.router)
+app.include_router(http_sse_protocol.router)
 # Student 4: /metrics, /metrics/stream, /dashboard
 app.include_router(metrics_router)
-# Student 2's protocol routers (/ws, /api/messages, /api/stream) go here when merged
 
 CLIENT_DIR = Path(__file__).resolve().parent.parent / "client"
 app.mount("/", StaticFiles(directory=CLIENT_DIR, html=True), name="client")  # keep last

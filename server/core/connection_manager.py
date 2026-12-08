@@ -2,12 +2,14 @@ from collections import defaultdict
 
 from server.metrics import collector as metrics
 
-_sessions = defaultdict(set)  
+_sessions = defaultdict(set)
 
 
 def register(session):
-    _sessions[session.user].add(session)
-    metrics.connection_opened(session.protocol)
+    sessions = _sessions[session.user]
+    if session not in sessions:
+        sessions.add(session)
+        metrics.connection_opened(session.protocol)
 
 
 def unregister(session):

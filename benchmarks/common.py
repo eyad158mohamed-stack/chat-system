@@ -18,6 +18,7 @@ import math
 import statistics
 import time
 from pathlib import Path
+from urllib.parse import urlparse
 
 import httpx
 import psutil
@@ -53,18 +54,27 @@ def create_group(base_url, token, name, members):
 
 
 # ---- Bots (Student 2) -----------------------------------------------------
-# The ONLY place that depends on how bots.py is built. If Omar's constructor
-# is different, change these 3 lines and nothing else.
-def make_bot(protocol, base_url, token, on_message):
+# The ONLY place that depends on how Omar's bots.py is built:
+#   WSBot / SSEBot(host "ip:port", user, token=None, backlog=False)
+#   connect(), send(to, body) -> round-trip ms, close(); bytes_sent / bytes_recv
+# The bots have no on_message hook, so we wrap their internal _on_event.
+def make_bot(protocol, base_url, user, token, on_message):
     cls = bots.WSBot if protocol == "ws" else bots.SSEBot
-    bot = cls(base_url, token)
-    bot.on_message = on_message
+    bot = cls(urlparse(base_url).netloc, user, token=token)
+    original = bot._on_event
+
+    def on_event(event, nbytes):
+        original(event, nbytes)
+        if event.get("type") == "msg":
+            on_message(event)
+
+    bot._on_event = on_event
     return bot
 
 
 def wire_bytes(bot):
     """Bytes on the wire recorded by the bot (sent, received), or (None, None)."""
-    return getattr(bot, "bytes_sent", None), getattr(bot, "bytes_received", None)
+    return getattr(bot, "bytes_sent", None), getattr(bot, "bytes_recv", None)
 
 
 # ---- Timing ---------------------------------------------------------------

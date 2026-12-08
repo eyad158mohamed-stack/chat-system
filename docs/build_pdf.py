@@ -35,8 +35,8 @@ li { margin: 0; }
 table { border-collapse: collapse; margin: 2pt 0 4pt; font-size: 11pt; }
 th, td { border: 1px solid #999; padding: 1pt 5pt; text-align: left; }
 th { background: #eee; }
-code { font-family: Consolas, monospace; font-size: 10.5pt; }
-img.fig { display: block; width: 100%; max-height: 5.2cm; margin: 3pt auto; }
+code { font-family: Consolas, monospace; font-size: 11pt; }
+img.fig { display: block; width: 100%; max-height: 4.3cm; margin: 3pt auto; }
 .charts { display: flex; gap: 6pt; }
 .charts img { width: 50%; }
 """

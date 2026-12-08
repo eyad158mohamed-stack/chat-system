@@ -33,7 +33,7 @@ async def handle_message(user, env):
             return {
                 "type": "error",
                 "code": "forbidden",
-                "detail": str(error),
+                "detail": str(getattr(error, "detail", error)),
             }
 
     seq, is_new = await db.save_message(env["id"], user, env["to"], env["body"])
@@ -50,7 +50,7 @@ async def handle_message(user, env):
         for name in set(recipients) | {user}:
             for session in connection_manager.sessions_for(name):
                 session.push(out)
-    metrics.processing_time((time.perf_counter() - started) * 1000)  # receive -> fan-out done
+    metrics.processing_time((time.perf_counter() - started) * 1000)
     return {"type": "ack", "id": env["id"], "seq": seq}
 
 

@@ -91,6 +91,7 @@ python benchmarks/bench_groups.py        # 3. group (3-25 members) vs one-to-one
 - Each script writes a CSV table and a PNG chart to `benchmarks/results/`.
 - The bots (`benchmarks/bots.py`) run on the laptop, so they share the server's clock and one-way latency is exact.
 - Add `--distance "phone 1 m from hotspot"` (or similar) to record the setup; `--help` lists all options.
+- **Real phones (round-trip time):** on each phone open `http://<laptop-ip>:8000/rtt.html`, type a phone name and the distance from the hotspot, tap **Run test** (20 messages per protocol). Then on the laptop: `python benchmarks/phones_summary.py` → `phones_summary.csv` + `phones.png`.
 - Close other heavy programs while measuring.
 
 ## 8. Project layout

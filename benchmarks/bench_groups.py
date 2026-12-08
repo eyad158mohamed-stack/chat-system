@@ -28,7 +28,7 @@ async def run_one(base_url, size, count, protocol):
         to = names[1]                              # one-to-one: no group needed
     else:                                          # the sender creates the group
         to = common.create_group(base_url, tokens[0], f"bench{size}", names[1:])
-    bots = [common.make_bot(protocol, base_url, t, tracker.on_message_for(name))
+    bots = [common.make_bot(protocol, base_url, name, t, tracker.on_message_for(name))
             for name, t in zip(names, tokens)]
     for bot in bots:
         await bot.connect()

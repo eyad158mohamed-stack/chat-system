@@ -23,8 +23,8 @@ async def run_one(base_url, protocol, size, count):
     tracker = common.Tracker()
     names = [f"bench_{protocol}_a", f"bench_{protocol}_b"]
     tokens = [common.get_token(base_url, n) for n in names]
-    bot_a = common.make_bot(protocol, base_url, tokens[0], tracker.on_message_for(names[0]))
-    bot_b = common.make_bot(protocol, base_url, tokens[1], tracker.on_message_for(names[1]))
+    bot_a = common.make_bot(protocol, base_url, names[0], tokens[0], tracker.on_message_for(names[0]))
+    bot_b = common.make_bot(protocol, base_url, names[1], tokens[1], tracker.on_message_for(names[1]))
     await bot_a.connect()
     await bot_b.connect()
     await asyncio.sleep(0.5)                       # let both connections settle

@@ -27,7 +27,7 @@ async def run_one(base_url, protocol, n, duration):
     tracker = common.Tracker()
     names = [f"bench_s{protocol}_{i}" for i in range(n)]
     tokens = [common.get_token(base_url, name) for name in names]
-    bots = [common.make_bot(protocol, base_url, t, tracker.on_message_for(name))
+    bots = [common.make_bot(protocol, base_url, name, t, tracker.on_message_for(name))
             for name, t in zip(names, tokens)]
     for bot in bots:
         await bot.connect()
