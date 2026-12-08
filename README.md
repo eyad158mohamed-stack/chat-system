@@ -75,6 +75,7 @@ python -m pytest -q
 ```
 
 - All tests must pass before merging into `main`.
+- The browser reliability test needs Node.js (optional): `node tests/reliability.test.js`
 
 ## 7. Performance evaluation
 
@@ -99,17 +100,26 @@ chat-system/
 ├── run.py                  start the server (prints address + QR code)
 ├── requirements.txt        Python packages
 ├── server/
-│   ├── app.py              FastAPI app: routes + serves the client files
-│   ├── storage/            SQLite database layer (schema.sql, db.py)
-│   └── metrics/            live metrics (collector.py) + /metrics, /dashboard (routes.py)
+│   ├── app.py              FastAPI app: mounts every router + serves client/
+│   ├── config.py           host, port, ping/timeout and queue settings
+│   ├── core/               Student 1: router (ack after commit), sessions, heartbeat
+│   ├── protocols/          Student 2: ws_protocol.py (A), http_sse_protocol.py (B), envelope.py, PROTOCOLS.md
+│   ├── features/           Student 3: auth.py (register/login/users), groups.py
+│   ├── storage/            Student 3: SQLite layer (schema.sql, db.py)
+│   └── metrics/            Student 4: live metrics (collector.py) + /metrics, /dashboard (routes.py)
 ├── client/
 │   ├── index.html          the phone app
 │   ├── css/style.css
-│   ├── js/app.js           screens, chat logs, groups, settings
-│   └── dashboard.html      the live dashboard
+│   ├── js/app.js           screens, chat logs, groups, settings (Student 4)
+│   ├── js/reliability.js   outbox, resend, de-dup (Student 1)
+│   ├── js/account.js       register/login/users/groups API client (Student 3)
+│   ├── js/transport/       ws.js (A), sse.js (B), index.js (Student 2)
+│   ├── dashboard.html      the live dashboard
+│   ├── rtt.html            phone round-trip test
+│   └── protocol-test.html  manual protocol tester
 ├── benchmarks/             3 performance experiments + bots.py; results/ = CSV + PNG
 ├── docs/                   design.pdf (report), design.md (its source), architecture.svg
-├── tests/                  pytest tests
+├── tests/                  pytest tests (+ reliability.test.js, run with Node)
 └── data/                   chat.db is created here when the server runs (not in Git)
 ```
 

@@ -10,31 +10,36 @@ CSEN 503 Winter 2026 · Team: Mahmoud Nasralla (S1), Omar Sherif (S2), Eyad Moha
 
 <img class="fig" src="architecture.svg" alt="Architecture: phones connect over Wi-Fi to the FastAPI server (protocols, core router, SQLite storage, metrics)">
 
-## 2. Network and transport layer decisions *(Student 1)*
+## 2. Network and transport layer decisions (Student 1)
 
-- *(S1: LAN / hotspot setup, why TCP, reliability: ack after commit, outbox + resend, de-dup, `seq` + sync, heartbeats and timeouts.)*
+- **Network:** the laptop runs the server on port 8000 bound to `0.0.0.0`; phones join the same Wi-Fi or hotspot and open the address from the QR code.
+- **Transport:** both protocols run over TCP (WebSocket = one two-way connection; B = one POST per message + one SSE stream). TCP orders packets while a connection lives; the application recovers when a phone or the server disconnects.
+- **Safe ack:** the router writes the message to SQLite **before** the ack. A retry reuses the same unique `id`, so the server returns the original `seq` without storing or delivering a second copy.
+- **Reconnect and resume:** the browser keeps unacked messages in a per-user `localStorage` outbox and resends them; it remembers received ids (de-dup) and the latest `seq`, and after reconnecting asks for everything after it (`sync` on A, `after` / `Last-Event-ID` on B). Errors that retrying cannot fix (`bad_request`, `forbidden`) leave the outbox and are shown as failed.
+- **Slow or dead clients:** each session has a bounded send queue (a full queue closes that session so one slow phone never blocks others); the server pings every 4 s and closes a session after 9 s of silence.
+- **Limit:** this covers dropped connections and retries while the server and its database stay up; the database is not replicated.
 
-## 3. Application-layer protocols A and B *(Student 2)*
+## 3. Application-layer protocols A and B (Student 2)
 
-**Shared envelope (JSON, UTF-8, one line)**
+### Shared envelope (JSON, UTF-8, one line)
 
 - Types: `msg` (`id`, `to`, `body`; server adds `seq`, `from`, `ts`), `ack` (`id`, `seq`), `sync` (`after`), `ping` / `pong`, `hello` (`sid`), `error` (`code`, `detail`, optional `id`).
 - `json.dumps(ensure_ascii=False)` escapes quotes, `\n`, `\t`, `\`: one frame / one SSE event = exactly one message, never merged or split.
 - Server sets `from` from the login token; id 8-64 chars; body 1-4000 chars; max 16 KB. Bad input -> `error`, connection stays open.
 
-**Protocol A: WebSocket + JSON (`/ws`)**
+### Protocol A: WebSocket + JSON (`/ws`)
 
 - One full-duplex TCP connection after an HTTP Upgrade; one envelope per text frame.
 - `msg` up, `ack` + `msg` down on the same socket; on (re)connect the client sends `sync {after: lastSeq}`.
 - Liveness: server `ping` every 4 s, client `pong`; silent > 9 s = closed.
 
-**Protocol B: HTTP REST + Server-Sent Events**
+### Protocol B: HTTP REST + Server-Sent Events
 
 - Send: `POST /api/messages` (Bearer token); the HTTP response body is the ack (400/401/403/500 on errors).
 - Receive: `GET /api/stream` (`text/event-stream`); events `hello`, `msg` (with `id: <seq>`), `ping`.
 - Resume: `?after=<lastSeq>` or `Last-Event-ID`; liveness: `POST /api/heartbeat?sid=` every 3 s.
 
-**How they differ**
+### How they differ
 
 | | A: WebSocket | B: HTTP + SSE |
 |---|---|---|
@@ -47,9 +52,12 @@ CSEN 503 Winter 2026 · Team: Mahmoud Nasralla (S1), Omar Sherif (S2), Eyad Moha
 
 - A wins on latency and bytes: no new request or headers per message. B is plain HTTP: easy to debug with `curl`, passes proxies, and resumes by itself.
 
-## 4. Additional features *(Student 3)*
+## 4. Additional features (Student 3)
 
-- *(S3: registration/storage and group chat: what, how (design decision), known limits.)*
+- **Registration and stored history:** `POST /api/register` and `/api/login`. Passwords are stored as PBKDF2-SHA256 hashes with a random 16-byte salt, never in plain text; login returns a random token kept in the `tokens` table, so a phone stays logged in after a server restart. Every message is stored once in SQLite (`messages`: unique `msg_id`, increasing `seq`), so a user who logs in on any device gets the full history.
+- **Group chat:** `POST /api/groups` creates a group (name 1-80 characters); every member must be an existing user and the group is created in one transaction, so a bad member list creates nothing. A group message is addressed `group:<id>`, stored once, and delivered to every member; a non-member who sends to the group gets `403 forbidden`.
+- **Design decision:** one `messages` table for direct and group messages (recipient = user or `group:<id>`), so the same `seq`, ack, sync and de-dup logic serves both.
+- **Limits:** the "at least 3 people" rule is checked in the UI, not by the server; tokens do not expire; there is no logout endpoint (the phone forgets its token).
 
 ## 5. Performance evaluation
 
@@ -67,7 +75,7 @@ CSEN 503 Winter 2026 · Team: Mahmoud Nasralla (S1), Omar Sherif (S2), Eyad Moha
 | B: HTTP + SSE | 1 KB | 4.57 | 4.28 | 5.51 | 1383 |
 
 - **Why:** B is ~3× slower and sends ~270 extra bytes: each send is a new HTTP request with headers and a token check; A reuses one open connection (6-byte frame header).
-- **Real phones** (`/rtt.html`, round trip send → ack, 20 per protocol, *(distance)* m from the hotspot): *(results)*.
+- **Round trip in a browser** (`/rtt.html`, send → ack on the device's own clock, 20 per protocol, mean / median / p95): laptop browser (loopback) A 1.4 / 1.3 / 1.7 ms, B 4.0 / 3.9 / 4.1 ms; phones on the hotspot: *(PHONE RESULTS)*.
 
 ### 5.2 Scalability and 5.3 Group vs one-to-one
 
