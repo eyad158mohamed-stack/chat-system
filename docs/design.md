@@ -75,7 +75,7 @@ CSEN 503 Winter 2026 · Team: Mahmoud Nasralla (S1), Omar Sherif (S2), Eyad Moha
 | B: HTTP + SSE | 1 KB | 4.57 | 4.28 | 5.51 | 1383 |
 
 - **Why:** B is ~3× slower and sends ~270 extra bytes: each send is a new HTTP request with headers and a token check; A reuses one open connection (6–8 byte frame header).
-- **Round trip in a browser** (`/rtt.html`, send → ack on the device's own clock, 20 per protocol, mean / median / p95): laptop browser (loopback) A 1.4 / 1.3 / 1.7 ms, B 4.0 / 3.9 / 4.1 ms; phones on the hotspot: *(PHONE RESULTS)*.
+- **Real phones on Wi-Fi** (`/rtt.html`, round trip send → ack on the phone's own clock, 2 phones 1 m from the router, 40 messages per protocol per phone = 80 samples each): A median 18 ms, p95 46 ms; B median 27 ms, p95 248 ms (laptop browser on loopback: A 1.3 ms, B 3.9 ms). Wi-Fi adds ~15 ms per round trip; B stays ~1.5× slower with a long tail because every message is a new HTTP request. Means are 39 / 49 ms: one A sample of 1.5 s, most likely a phone waking its Wi-Fi radio. Per-phone results: `benchmarks/results/phones_summary.csv`.
 
 ### 5.2 Scalability and 5.3 Group vs one-to-one
 
