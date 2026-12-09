@@ -1,0 +1,9 @@
+protocol,device,distance,n,mean,median,p95
+sse,alyyy,1 m,40,67.08,28.0,277.0
+sse,hamadaa,1 m,40,30.82,26.5,53.0
+sse,laptop-browser,0 m (loopback),20,4.01,3.9,4.1
+ws,alyyy,1 m,40,56.1,15.0,44.0
+ws,hamadaa,1 m,40,21.27,18.0,46.0
+ws,laptop-browser,0 m (loopback),20,1.35,1.3,1.7
+ws,ALL,,100,31.22,16.5,44.0
+sse,ALL,,100,39.96,24.0,169.0
